@@ -121,7 +121,7 @@
           <h3>Modus</h3>
           <div class="seg full" id="g-mode" role="group" aria-label="Modus"><button data-v="design">Neue Vorschläge</button><button data-v="setup">Mein Setup verbessern</button></div>
           <div id="g-design-only">
-            <p class="note">Probiert jede Lehrbuch-Anordnung in allen sinnvollen Varianten, lässt sie in Runden mit gleichem Budget gegeneinander antreten und verfeinert die Finalisten – am Ende auch über die Regeln hinaus („Freiform“).</p>
+            <p class="note">Erst breit: jede Lehrbuch-Anordnung in allen Varianten, mit Lehrbuch- und Zufalls-Startpunkten. Dann züchtet jeder Ansatz seine eigene Population (Evolution: die Guten kreuzen und mutieren, die Schlechten fliegen raus). Runden mit gleichem Budget sieben aus, die Finalisten züchten weiter – am Ende auch über die Regeln hinaus („Freiform“).</p>
             <div class="row-f">
               <div class="seg" id="g-effort" role="group" aria-label="Suchtiefe"><button data-v="fast">Schnell</button><button data-v="normal">Normal</button><button data-v="thorough">Gründlich</button></div>
               <span class="seedgrp"><label class="lbl inline seedf" title="Gleicher Startwert = gleiches Ergebnis">Start <input type="number" id="g-seed" min="1" max="99999" step="1"></label><button class="btn icon small" id="g-reseed" title="Neuer Startwert: andere Varianten ausprobieren" aria-label="Neu würfeln"><svg><use href="#i-dice"/></svg></button></span>
@@ -129,7 +129,7 @@
             <details class="famsel" id="g-fams-wrap"><summary>Topologien <span class="dim" id="g-fams-n"></span></summary><div class="chips" id="g-fams"></div></details>
           </div>
           <div id="g-setup-only" hidden>
-            <p class="note">Positionen bleiben, Delay / Gain / Polarität pro Kanal werden optimiert. Fixierte Boxen (L) bewegen sich nie.</p>
+            <p class="note">Positionen bleiben: Polarität wird pro Kanal geprüft, dann züchtet eine Population rund um dein Setup Delay und Gain pro Kanal. Fixierte Boxen (L) bewegen sich nie.</p>
             <label class="switch"><input type="checkbox" id="g-move"> Stacks dürfen sich bis 1,5 m bewegen</label>
           </div>
           <label class="switch" title="Der Plan zeigt immer das aktuell beste Ergebnis"><input type="checkbox" id="g-preview"> Live-Vorschau auf dem Plan</label>
@@ -139,6 +139,7 @@
           <div class="lv-status"><span class="led" id="lv-led"></span><div class="lv-stat" id="lv-stat"><span>bereit</span></div></div>
           <div class="note" id="lv-phase"></div>
           <canvas id="lv-spark" class="spark"></canvas>
+          <canvas id="lv-pops" class="pops" hidden></canvas>
           <div id="lv-best" class="lv-best"></div>
           <div class="res-list" id="lv-results"></div>
           <details class="proto" id="lv-proto-wrap" hidden><summary>Protokoll <span class="dim" id="lv-proto-n"></span></summary><div id="lv-proto"></div></details>

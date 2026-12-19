@@ -1,6 +1,6 @@
 {
   "name": "subgrid",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "SubGrid \u2013 Subwoofer Array Designer",
   "scripts": {
     "build": "node build.mjs",

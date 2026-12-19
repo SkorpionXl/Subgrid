@@ -1,8 +1,8 @@
 # SubGrid – Subwoofer Array Designer
 
 Subwoofer-Arrays für die Veranstaltungstechnik planen: Publikum, Bühne, Ruhezone, Aufstellfläche und Wände
-zeichnen – ein Optimierer mit Vorwissen probiert alle Lehrbuch-Anordnungen kontrolliert durch und liefert
-Aufstellung + DSP-Werte (Delay, Gain, Polarität) pro Kanal.
+zeichnen – ein Optimierer mit Vorwissen probiert alle Lehrbuch-Anordnungen breit durch, züchtet jede per Evolution
+weiter und liefert Aufstellung + DSP-Werte (Delay, Gain, Polarität) pro Kanal.
 
 ## Download
 
@@ -25,7 +25,7 @@ im Standard-Browser. Protokoll: `%LOCALAPPDATA%\SubGrid\subgrid.log`.
 | | Lite | Studio |
 |---|:-:|:-:|
 | Zonen zeichnen/malen (Publikum, Bühne, Ruhezone, Aufstellfläche, Sperrfläche) | ✓ | ✓ |
-| Optimierer mit Vorwissen (Sichtung → Runden → Finale + Freiform), Protokoll | ✓ | ✓ |
+| Optimierer: Vorwissen + Evolution (Sichtung → Populationen im Rennen → Finale + Freiform), Protokoll, Populations-Ansicht | ✓ | ✓ |
 | Messen, Analyse (Polar, Winkelkarte, Frequenzgang), Rechner, Export CSV/DSP/PNG | ✓ | ✓ |
 | Wände mit Reflexionen (1. + 2. Ordnung), Raum-Assistent | – | ✓ |
 | Hallenplan als Hintergrund, kalibrieren | – | ✓ |
@@ -37,8 +37,11 @@ im Standard-Browser. Protokoll: `%LOCALAPPDATA%\SubGrid\subgrid.log`.
   - `engine.js` Physik (Punktquellen, komplexe Summe, Spiegelquellen für Wände), Zonen, Bewertung (Scorer)
   - `families.js` Vorwissen: Topologien (Broadside, Arc, Cardioid, Gradient, End-Fire, Split, Cardioid-Bogen,
     Mitte + Außen, gelenkte Linie), Regeln, Publikumsrichtung, Machbarkeit
-  - `live.js` Optimierer: kontrolliertes Rennen der Ansätze (Topologie × Variante) mit gleichem Budget pro Runde,
-    Finale mit Freiform; „Mein Setup verbessern“
+  - `evolve.js` Evolution: eine Population pro Ansatz, Differential Evolution (wie Subarray, selbst-anpassend nach
+    JADE: Kreuzung, Mutation, Auslese, Archiv), Auffrischen bei Stillstand, Feinschliff per Pattern-Search
+  - `live.js` Optimierer: Sichtung mit Lehrbuch- und Zufalls-Startpunkten → jede Topologie × Variante bekommt ihre
+    Population → Rennen mit gleichem Budget pro Runde → Finale mit Freiform; „Mein Setup verbessern“ (Population
+    rund um das eigene Setup)
   - `runner.js` gleicher Ablauf im Web Worker oder im Hauptthread
 - `src/ui/` – Oberfläche (Plan + Werkzeuge, Analyse, Tabellen, Panels, Dateien, Plattform, Editionen)
 - `app/` – Windows-Programm (Go): lokaler Server mit Token, WebView2-Fenster, native Dialoge,
@@ -53,6 +56,30 @@ im Standard-Browser. Protokoll: `%LOCALAPPDATA%\SubGrid\subgrid.log`.
 
 Einzeln: `node build.mjs` erzeugt `app/web/` (für die .exe), `dist/SubGrid-Lite.html` und `dist/artifact.html`.
 
+## Optimierer – wie er sucht
+
+1. **Sichtung (breit):** jede Topologie (Broadside, Arcs, Cardioid, Gradient, End-Fire, Split, Mitte + Außen,
+   gelenkte Linie …) in allen Varianten (Spalten, Stapel, Reihen), mit Lehrbuch-Startpunkten aus der Physik plus
+   Zufallsstarts innerhalb derselben Regeln. Schnell, bei einer Temperatur.
+2. **Evolution pro Ansatz:** jede Topologie × Variante bekommt ihre eigene Population. Kinder entstehen aus Eltern,
+   einem der Besten und der Differenz zweier anderer (Kreuzung + Mutation); ein Kind ersetzt seinen Elternteil nur,
+   wenn es mindestens so gut ist. Verschiedene Topologien werden nie gemischt – dazwischen liegen nur schlechte
+   Aufstellungen.
+3. **Rennen:** drei Runden, jede Population bekommt pro Runde das gleiche Budget, die schwächere Hälfte scheidet aus
+   (Runde 1 behält die beste Variante jeder Topologie).
+4. **Finale:** die besten vier züchten weiter, „Freiform“ züchtet zusätzlich Verschiebungen einzelner Stacks des
+   Spitzenreiters, der Beste wird immer wieder per Feinschliff poliert. Stagniert eine Population, wird sie
+   aufgefrischt (die Besten bleiben).
+
+Gleicher Startwert = gleiches Ergebnis; der Würfel probiert andere Varianten. `node test/bench.mjs` misst den
+Optimierer gegen v2.2 (gleiche Szenarien, gleiche Zeit).
+
+## Roadmap
+
+- **3.0 – RTA:** Echtzeit-Analyzer für Messmikrofone als eigener Tab (nächste Vollversion)
+- später: Lautsprecher-Planer (Tops als Punktquelle und Line-Array, Seitenansicht, 6-dB-Methode),
+  Hallen-CAD / DXF, Rigging-Plausibilität, Packliste + PDF
+
 ## Release
 
-Auf GitHub ein Release veröffentlichen (Releases → Draft a new release → Tag z. B. `v2.2.0` → Publish) – die Action baut, testet und hängt die Dateien automatisch an.
+Auf GitHub ein Release veröffentlichen (Releases → Draft a new release → Tag z. B. `v2.3.0` → Publish) – die Action baut, testet und hängt die Dateien automatisch an.

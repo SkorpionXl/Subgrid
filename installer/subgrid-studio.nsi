@@ -1,5 +1,5 @@
 ; SubGrid Studio – per-user installer (no admin rights needed)
-; build:  makensis -DVERSION=2.2.0 -DEXE=../build/SubGrid.exe -DOUT=../dist/SubGrid-Studio-Setup.exe subgrid-studio.nsi
+; build:  makensis -DVERSION=2.3.0 -DEXE=../build/SubGrid.exe -DOUT=../dist/SubGrid-Studio-Setup.exe subgrid-studio.nsi
 Unicode true
 SetCompressor /SOLID lzma
 RequestExecutionLevel user
@@ -7,7 +7,7 @@ RequestExecutionLevel user
 !include "FileFunc.nsh"
 
 !ifndef VERSION
-  !define VERSION "2.2.0"
+  !define VERSION "2.3.0"
 !endif
 !ifndef NUMVER
   !define NUMVER "${VERSION}.0"

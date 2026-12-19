@@ -31,7 +31,8 @@ jobs:
         id: v
         shell: bash
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; N="${V%%-*}.0"; else V="2.2.0-dev.${GITHUB_RUN_NUMBER}"; N="2.2.0.${GITHUB_RUN_NUMBER}"; fi
+          B=$(node -p "require('./package.json').version")
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then V="${GITHUB_REF#refs/tags/v}"; N="${V%%-*}.0"; else V="$B-dev.${GITHUB_RUN_NUMBER}"; N="$B.${GITHUB_RUN_NUMBER}"; fi
           echo "version=$V" >> $GITHUB_OUTPUT
           echo "numver=$N" >> $GITHUB_OUTPUT
 
@@ -41,6 +42,7 @@ jobs:
           npm ci
           node build.mjs
           node test/race.mjs | tail -5
+          node test/evolve.mjs
 
       - name: Windows exes
         shell: bash

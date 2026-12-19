@@ -5,7 +5,7 @@
   "RT_MANIFEST": {
     "#1": {
       "0409": {
-        "identity": { "name": "SubGrid", "version": "2.2.0.0" },
+        "identity": { "name": "SubGrid", "version": "2.3.0.0" },
         "description": "SubGrid – Subwoofer Array Designer",
         "minimum-os": "win10",
         "execution-level": "as invoker",
@@ -27,16 +27,16 @@
   "RT_VERSION": {
     "#1": {
       "0000": {
-        "fixed": { "file_version": "2.2.0.0", "product_version": "2.2.0.0" },
+        "fixed": { "file_version": "2.3.0.0", "product_version": "2.3.0.0" },
         "info": {
           "0407": {
             "CompanyName": "SubGrid",
             "FileDescription": "SubGrid – Subwoofer Array Designer",
-            "FileVersion": "2.2.0",
+            "FileVersion": "2.3.0",
             "InternalName": "SubGrid",
             "OriginalFilename": "SubGrid.exe",
             "ProductName": "SubGrid",
-            "ProductVersion": "2.2.0",
+            "ProductVersion": "2.3.0",
             "LegalCopyright": "Ben, 2026"
           }
         }

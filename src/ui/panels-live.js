@@ -7,7 +7,7 @@ import { $, $$, fmt, sfmt, esc, num, toast, gauge, TK, fitCanvas, FONT_M, KIND }
 import { S, pushUndo, changed, emit, on, zonesClean, fullGoal, zoneSummary } from './state.js';
 import { miniPolar } from './analysis.js';
 import { can, needStudio } from './edition.js';
-const famShort = k => k === 'free' ? 'Freiform' : (FAM[k] ? FAM[k].label.replace(/ \(.*\)/, '') : k);
+const famShort = k => k === 'free' ? 'Freiform' : k === 'setup' ? 'Dein Setup' : (FAM[k] ? FAM[k].label.replace(/ \(.*\)/, '') : k);
 
 let fit = () => {}, gotoZones = () => {};
 export function setLiveHooks(o) { fit = o.fit || fit; gotoZones = o.gotoZones || gotoZones; }
@@ -113,16 +113,48 @@ function preview(r) {
 function renderStatus(m) {
   const t = Math.round(m.elapsed), mm = Math.floor(t / 60), ss = String(t % 60).padStart(2, '0');
   const c = m.counts || {};
-  const phase = m.mode === 'setup' ? 'Feinabstimmung'
-    : m.stage === 'screen' ? `Sichtung: ${m.seedDone} / ${m.seedTotal} Lehrbuch-Varianten`
-    : m.stage === 'race' ? `Runde ${m.round + 1} von ${m.rounds}: ${c.race} Ansätze im Rennen, ${c.out} ausgeschieden`
-    : m.stage === 'final' ? `Finale: ${c.final} Ansätze werden verfeinert (inkl. Freiform)` : 'fertig';
+  const phase = m.mode === 'setup' ? (m.phase === 'pol' ? 'Prüft die Polarität pro Kanal' : m.phase === 'done' ? 'fertig' : `Evolution um dein Setup · Generation ${m.gen || 0}, Population ${m.np || 0}`)
+    : m.stage === 'screen' ? `Sichtung: ${m.seedDone} / ${m.seedTotal} Startpunkte (Lehrbuch + Zufall)`
+    : m.stage === 'race' ? `Evolution, Runde ${m.round + 1} von ${m.rounds}: ${c.race} Populationen im Rennen, ${c.out} ausgeschieden${c.final ? ', Freiform läuft schon' : ''}`
+    : m.stage === 'final' ? `Finale: ${c.final} Populationen züchten weiter (inkl. Freiform) · Generation ${m.gen || 0}` : 'fertig';
   $('#lv-stat').innerHTML = `<span>${LIVE.running ? 'läuft' : m.converged ? 'fertig' : 'gestoppt'}</span><span class="mono">${m.evals.toLocaleString('de-DE')} Varianten</span><span class="mono">${mm}:${ss}</span>`;
   $('#lv-phase').textContent = phase + (m.aim ? ` · Publikum Richtung ${Math.round(m.aim)}°` : '');
   const best = m.mode === 'setup' ? m.bestCost : m.bestCost;
   $('#lv-best').innerHTML = best != null ? `Bewertung <b class="mono">${fmt(best, 2)}</b> <span class="dim">(kleiner = besser)</span>` : '';
   drawSpark(m.hist || []);
+  drawPops(m.pops || []);
   renderProtocol(m);
+}
+/* live view of the populations: one row per population, one dot per member (left = better) */
+function drawPops(pops) {
+  const cv = $('#lv-pops'); if (!cv) return;
+  cv.hidden = !pops.length; if (!pops.length) return;
+  const rowH = 15, top = 16, h = top + pops.length * rowH + 4;
+  if (Math.abs(cv.getBoundingClientRect().height - h) > 0.5) cv.style.height = h + 'px';
+  const { ctx, W, H } = fitCanvas(cv);
+  ctx.fillStyle = TK.bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = TK.line; ctx.strokeRect(0.5, 0.5, W - 1, H - 1);
+  const all = pops.flatMap(p => p.costs).filter(isFinite).sort((a, b) => a - b);
+  if (!all.length) return;
+  const lo = all[0], q = all[Math.floor(0.8 * (all.length - 1))], hi = Math.max(lo + 0.5, q);
+  const LW = Math.min(150, W * 0.42), x0 = LW + 8, x1 = W - 34, X = v => x0 + Math.min(1, (v - lo) / (hi - lo)) * (x1 - x0);
+  ctx.font = '9.5px ' + FONT_M; ctx.textBaseline = 'middle';
+  ctx.fillStyle = TK.faint; ctx.textAlign = 'left'; ctx.fillText('Populationen · Punkt = Variante, links = besser', 6, 9);
+  ctx.textAlign = 'right'; ctx.fillText('Gen.', W - 5, 9);
+  pops.forEach((p, r) => {
+    const y = top + r * rowH + rowH / 2, fin = p.status === 'final';
+    ctx.strokeStyle = TK.line; ctx.beginPath(); ctx.moveTo(x0, y + 0.5); ctx.lineTo(x1, y + 0.5); ctx.stroke();
+    ctx.textAlign = 'left'; ctx.fillStyle = fin ? TK.text : TK.muted;
+    let lab = p.fam === 'free' ? p.label.replace('Freiform aus ', 'Freiform ← ') : p.fam === 'setup' ? famShort(p.fam) : famShort(p.fam) + ' · ' + p.label;
+    if (ctx.measureText(lab).width > LW) { while (lab.length > 4 && ctx.measureText(lab + '…').width > LW) lab = lab.slice(0, -1); lab += '…'; }
+    ctx.fillText(lab, 6, y);
+    p.costs.forEach((c, i) => {
+      const x = X(c);
+      ctx.fillStyle = i === 0 ? TK.accent : c > hi ? TK.faint : (fin ? 'rgba(243,244,245,.55)' : 'rgba(144,151,160,.5)');
+      if (i === 0) ctx.fillRect(x - 2.5, y - 2.5, 5, 5); else ctx.fillRect(x - 1.5, y - 1.5, 3, 3);
+    });
+    ctx.textAlign = 'right'; ctx.fillStyle = TK.faint; ctx.fillText(String(p.gen), W - 5, y);
+  });
 }
 const ST_LABEL = { final: 'Finale', race: 'Rennen', screen: 'Sichtung', out: 'raus' };
 function renderProtocol(m) {
@@ -132,9 +164,9 @@ function renderProtocol(m) {
   const c = m.counts || {};
   $('#lv-proto-n').textContent = `${pr.length} Ansätze · ${c.out || 0} raus`;
   if (!wrap.open) return;
-  $('#lv-proto').innerHTML = `<table class="proto-t"><thead><tr><th></th><th>Ansatz</th><th class="r">Bew.</th><th class="r">Tests</th></tr></thead><tbody>${pr.map(p =>
-    `<tr class="st-${p.status}${p.leader ? ' lead' : ''}" title="${esc(p.why || '')}"><td><span class="pill">${ST_LABEL[p.status] || p.status}</span></td><td><b>${esc(famShort(p.fam))}</b><span class="dim"> · ${esc(p.label)}</span>${p.why ? `<div class="why">${esc(p.why)}</div>` : ''}</td><td class="r mono">${p.cost != null ? fmt(p.cost, 2) + (p.rough ? '*' : '') : '–'}</td><td class="r mono">${p.spent || ''}</td></tr>`).join('')}</tbody></table>
-    <div class="note">* grobe Sichtung bei einer Temperatur. Runden haben für jeden Ansatz das gleiche Budget – so gewinnt die Anordnung, nicht der Zufall.</div>`;
+  $('#lv-proto').innerHTML = `<table class="proto-t"><thead><tr><th></th><th>Ansatz</th><th class="r">Bew.</th><th class="r" title="Generationen der Population">Gen.</th><th class="r" title="Bewertete Varianten">Tests</th></tr></thead><tbody>${pr.map(p =>
+    `<tr class="st-${p.status}${p.leader ? ' lead' : ''}" title="${esc([p.why, p.starts ? p.starts + ' Startpunkte' : '', p.np ? 'Population ' + p.np : '', p.restarts ? p.restarts + '× aufgefrischt' : ''].filter(Boolean).join(' · '))}"><td><span class="pill">${ST_LABEL[p.status] || p.status}</span></td><td><b>${esc(famShort(p.fam))}</b><span class="dim"> · ${esc(p.label)}</span>${p.why ? `<div class="why">${esc(p.why)}</div>` : ''}</td><td class="r mono">${p.cost != null ? fmt(p.cost, 2) + (p.rough ? '*' : '') : '–'}</td><td class="r mono">${p.gen || ''}</td><td class="r mono">${p.spent || ''}</td></tr>`).join('')}</tbody></table>
+    <div class="note">* nur grob gesichtet (eine Temperatur). Jeder Ansatz hat seine eigene Population; in jeder Runde bekommt jede Population das gleiche Budget – so gewinnt die Anordnung, nicht der Zufall.</div>`;
 }
 function drawSpark(h) {
   const cv = $('#lv-spark'); if (!cv) return;

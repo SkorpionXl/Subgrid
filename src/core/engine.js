@@ -5,6 +5,10 @@ export default SG;
 
 const TAU = 2 * Math.PI;
 const D2R = Math.PI / 180;
+/* fast e^{iφ} for the scorer: table with linear interpolation, error < 3e-7 (below float32) */
+const TRIG_M = 4095, TRIG_K = (TRIG_M + 1) / TAU;
+const TRIG_C = new Float64Array(TRIG_M + 2), TRIG_S = new Float64Array(TRIG_M + 2);
+for (let i = 0; i <= TRIG_M + 1; i++) { TRIG_C[i] = Math.cos(i / TRIG_K); TRIG_S[i] = Math.sin(i / TRIG_K); }
 
 /* ---------- basics ---------- */
 SG.speedOfSound = function (T, RH) {
@@ -515,27 +519,39 @@ class Scorer {
   }
   get ok() { return this.nA > 0 && this.F.length > 0; }
 
-  /** geometry cache for positions pos (Float64Array 2N): E per temperature  (F*N*P complex) + coherent sum */
+  /** geometry for positions pos (Float64Array 2N): transfer terms E per temperature (F*U*P complex,
+      U = distinct positions – boxes of one stack share theirs) + coherent sum */
   geometry(pos) {
     const N = pos.length / 2, P = this.P, F = this.F.length;
-    const dist = new Float64Array(N * P);
+    const map = new Int32Array(N), up = [], mult = [], seen = new Map();
+    for (let n = 0; n < N; n++) {
+      const key = Math.round(pos[2 * n] * 1e4) + ':' + Math.round(pos[2 * n + 1] * 1e4);
+      let u = seen.get(key);
+      if (u === undefined) { u = mult.length; seen.set(key, u); up.push(pos[2 * n], pos[2 * n + 1]); mult.push(0); }
+      map[n] = u; mult[u]++;
+    }
+    const U = mult.length, upos = Float64Array.from(up);
+    const dist = new Float64Array(U * P), inv = new Float64Array(U * P);
     const coh = new Float64Array(this.nA);
-    for (let n = 0; n < N; n++) for (let p = 0; p < P; p++) {
-      const dx = this.pts[2 * p] - pos[2 * n], dy = this.pts[2 * p + 1] - pos[2 * n + 1];
+    for (let u = 0; u < U; u++) for (let p = 0; p < P; p++) {
+      const dx = this.pts[2 * p] - upos[2 * u], dy = this.pts[2 * p + 1] - upos[2 * u + 1];
       const d = Math.max(Math.sqrt(dx * dx + dy * dy), 0.3);
-      dist[n * P + p] = d;
-      if (p < this.nA) coh[p] += 1 / d;
+      dist[u * P + p] = d; inv[u * P + p] = 1 / d;
+      if (p < this.nA) coh[p] += mult[u] / d;
     }
     let coh2 = 0; for (let p = 0; p < this.nA; p++) coh2 += coh[p] * coh[p]; coh2 /= Math.max(1, this.nA);
     const E = this.cs.map(c => {
-      const re = new Float32Array(F * N * P), im = new Float32Array(F * N * P);
+      const re = new Float32Array(F * U * P), im = new Float32Array(F * U * P);
       for (let i = 0; i < F; i++) {
-        const k = -TAU * this.F[i] / c;
-        for (let n = 0; n < N; n++) {
-          const off = (i * N + n) * P, doff = n * P;
+        // e^{-ikd}: positive table phase, sine negated
+        const kk = TAU * this.F[i] / c * TRIG_K;
+        for (let u = 0; u < U; u++) {
+          const off = (i * U + u) * P, doff = u * P;
           for (let p = 0; p < P; p++) {
-            const d = dist[doff + p], ph = k * d;
-            re[off + p] = Math.cos(ph) / d; im[off + p] = Math.sin(ph) / d;
+            const t = kk * dist[doff + p]; let j = t | 0; const fr = t - j; j &= TRIG_M;
+            const w = inv[doff + p];
+            re[off + p] = (TRIG_C[j] + fr * (TRIG_C[j + 1] - TRIG_C[j])) * w;
+            im[off + p] = -(TRIG_S[j] + fr * (TRIG_S[j + 1] - TRIG_S[j])) * w;
           }
         }
       }
@@ -543,34 +559,37 @@ class Scorer {
     });
     if (this.order) {
       // image sources carry their box's signal: add them into the box's transfer term
-      const imgs = SG.reflections(pos, this.pts, this.segs, this.order);
+      const imgs = SG.reflections(upos, this.pts, this.segs, this.order);
       this.cs.forEach((c, ti) => {
         const { re, im } = E[ti];
         for (const img of imgs) for (let i = 0; i < F; i++) {
-          const k = -TAU * this.F[i] / c, off = (i * N + img.n) * P;
+          const kk = TAU * this.F[i] / c * TRIG_K, off = (i * U + img.n) * P;
           for (let p = 0; p < P; p++) {
             const w = img.W[p]; if (!w) continue;
-            const d = Math.max(img.D[p], 0.3), ph = k * d;
-            re[off + p] += w * Math.cos(ph) / d; im[off + p] += w * Math.sin(ph) / d;
+            const d = Math.max(img.D[p], 0.3), t = kk * d; let j = t | 0; const fr = t - j; j &= TRIG_M;
+            re[off + p] += w * (TRIG_C[j] + fr * (TRIG_C[j + 1] - TRIG_C[j])) / d;
+            im[off + p] -= w * (TRIG_S[j] + fr * (TRIG_S[j + 1] - TRIG_S[j])) / d;
           }
         }
       });
     }
-    return { N, E, coh2 };
+    return { N, U, map, E, coh2 };
   }
 
   /** metrics per frequency for one temperature index; H = sourceWeights(...) */
   scenario(geo, H, ti) {
-    const { N } = geo, P = this.P, F = this.F.length, nA = this.nA;
+    const { N, U, map } = geo, P = this.P, F = this.F.length, nA = this.nA;
     const E = geo.E[ti];
     const spread = new Float64Array(F), eff = new Float64Array(F), rej = new Float64Array(F), rejS = new Float64Array(F), la10 = new Float64Array(F);
     const pr = new Float64Array(P), pi = new Float64Array(P), La = new Float64Array(nA);
+    const hu = new Float64Array(U), hv = new Float64Array(U);
     for (let i = 0; i < F; i++) {
-      pr.fill(0); pi.fill(0);
-      for (let n = 0; n < N; n++) {
-        const hr = H.re[i * N + n], hi = H.im[i * N + n];
+      pr.fill(0); pi.fill(0); hu.fill(0); hv.fill(0);
+      for (let n = 0; n < N; n++) { hu[map[n]] += H.re[i * N + n]; hv[map[n]] += H.im[i * N + n]; }
+      for (let u = 0; u < U; u++) {
+        const hr = hu[u], hi = hv[u];
         if (hr === 0 && hi === 0) continue;
-        const off = (i * N + n) * P;
+        const off = (i * U + u) * P;
         for (let p = 0; p < P; p++) {
           const er = E.re[off + p], ei = E.im[off + p];
           pr[p] += hr * er - hi * ei; pi[p] += hr * ei + hi * er;

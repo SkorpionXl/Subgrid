@@ -3,7 +3,7 @@
 # Needs: node (esbuild), go >= 1.24, makensis (NSIS 3). Output: dist/
 set -euo pipefail
 cd "$(dirname "$0")"
-VERSION="${VERSION:-2.2.0}"
+VERSION="${VERSION:-2.3.0}"
 export GOFLAGS=-mod=mod
 
 node build.mjs
