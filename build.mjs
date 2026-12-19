@@ -34,6 +34,7 @@ fs.writeFileSync(path.join(web, 'index.html'), `<!doctype html>\n<html lang="de"
 // 3b. single-file browser version = Lite (fonts inlined so it also works offline)
 const fontCss = fs.readFileSync(R('fonts/fonts.css'), 'utf8').replace(/url\(["']?(?:fonts\/)?([^"')]+\.woff2)["']?\)/g, (m, f) => `url(data:font/woff2;base64,${fs.readFileSync(R('fonts/' + path.basename(f))).toString('base64')})`);
 fs.writeFileSync(R('dist/SubGrid-Lite.html'), `<!doctype html>\n<html lang="de">\n<head>\n${meta}\n<title>SubGrid Lite</title>\n<style>\n${fontCss}\n${css}\n</style>\n</head>\n<body>\n${body}\n<script>\n${jsLite}\n</script>\n</body>\n</html>\n`);
-// 3c. artifact (skeleton added by the publisher)
-fs.writeFileSync(R('dist/artifact.html'), `<title>SubGrid Lite</title>\n<meta name="claude:viewport-fit-sides" content="cover">\n${gfonts}\n<style>\n${css}\n</style>\n${body}\n<script>\n${jsLite}\n</script>\n`);
+// 3c. artifact page (claude.ai): complete document, Google Fonts, search description
+const search = 'SubGrid Lite plant Subwoofer-Arrays für die Veranstaltungstechnik. Man zeichnet Publikum, Bühne, Ruhezone und Aufstellfläche auf einen Plan; ein Optimierer mit Vorwissen und Evolution schlägt Aufstellungen mit Delay, Gain und Polarität pro Kanal vor. Dunkle, technische Oberfläche mit Schalldruck-Karte, Polardiagramm und Analyse, ähnlich einem Sub-Array-Rechner.';
+fs.writeFileSync(R('dist/artifact.html'), `<!doctype html>\n<html lang="de">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<title>SubGrid Lite</title>\n<meta name="claude:search" content="${search}">\n${gfonts}\n<style>\n${css}\n</style>\n</head>\n<body>\n${body}\n<script>\n${jsLite}\n</script>\n</body>\n</html>\n`);
 console.log('worker', w.outputFiles[0].text.length, 'app', js.length, 'lite html', fs.statSync(R('dist/SubGrid-Lite.html')).size);
